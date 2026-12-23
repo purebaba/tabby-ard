@@ -1,0 +1,3 @@
+[submodule "vendor/noVNC-ARD"]
+	path = vendor/noVNC-ARD
+	url = https://github.com/peetinc/noVNC-ARD.git

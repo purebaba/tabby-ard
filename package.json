@@ -1,0 +1,27 @@
+{
+  "name": "tabby-ard",
+  "version": "0.1.0",
+  "private": true,
+  "author": "tabby-ard contributors",
+  "description": "macOS Screen Sharing and VNC profiles for Tabby",
+  "keywords": ["tabby-plugin", "tabby", "ard", "vnc", "remote-desktop"],
+  "main": "dist/plugin/index.js",
+  "files": ["dist"],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc && node scripts/copy-runtime.mjs",
+    "typecheck": "tsc --noEmit",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@angular/common": "15.2.10",
+    "@angular/core": "15.2.10",
+    "@angular/forms": "15.2.10",
+    "@types/node": "^22.0.0",
+    "rxjs": "7.8.2",
+    "tabby-core": "1.0.231-nightly.0",
+    "typescript": "~5.9.3"
+  }
+}
