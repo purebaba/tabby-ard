@@ -22,9 +22,17 @@ export interface RfbClient {
     clipboardPasteFrom (text: string): void
     focus (): void
     blur (): void
+    background: string
     scaleViewport: boolean
     viewOnly: boolean
+    _canvas: HTMLCanvasElement
+    _fbWidth: number
+    _fbHeight: number
+    _framebufferUpdate (): boolean
+    _display: { scale: number }
+    _handleMouseMove (x: number, y: number): void
     _asyncClipboard: { _target: HTMLElement | null }
+    _keyboard: { _allKeysUp (): void }
 }
 
 export type RfbConstructor<T extends RfbClient = RfbClient> = new (viewport: HTMLElement, channel: TcpChannel) => T

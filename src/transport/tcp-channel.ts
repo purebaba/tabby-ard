@@ -48,6 +48,10 @@ export class TcpChannel {
         }
     }
 
+    get bytesReceived (): number {
+        return this.socket.bytesRead
+    }
+
     close (): void {
         if (this.readyState === 'open' || this.readyState === 'connecting') {
             this.readyState = 'closing'

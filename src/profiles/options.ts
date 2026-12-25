@@ -2,6 +2,7 @@ import { isIP } from 'node:net'
 
 export const ARD_PROFILE_TYPE = 'ard'
 export const DEFAULT_PORT = 5900
+export type ArdQuality = 'adaptive' | 'millions'
 
 export interface DesktopOptions {
     host: string
@@ -9,6 +10,12 @@ export interface DesktopOptions {
     username: string
     protocol: 'ard' | 'vnc'
     display: 'share' | 'virtual'
+    virtualResolution: 'window' | '1080p' | 'server'
+    ardQuality: ArdQuality
+    reverseScroll: boolean
+    windowsCtrlAsCommand: boolean
+    syncClipboard: boolean
+    sftpFiles: boolean
     viewOnly: boolean
 }
 
@@ -18,6 +25,12 @@ export const desktopDefaults: DesktopOptions = {
     username: '',
     protocol: 'ard',
     display: 'share',
+    virtualResolution: 'window',
+    ardQuality: 'adaptive',
+    reverseScroll: false,
+    windowsCtrlAsCommand: process.platform === 'win32',
+    syncClipboard: true,
+    sftpFiles: false,
     viewOnly: false,
 }
 
@@ -35,7 +48,17 @@ export function getDesktopOptions (options: Partial<DesktopOptions>): DesktopOpt
     if (result.protocol !== 'ard' && result.protocol !== 'vnc') {
         throw new Error('Choose ARD or VNC in the profile.')
     }
-    return { ...result, host, username: typeof result.username === 'string' ? result.username.trim() : '' }
+    return {
+        ...result,
+        host,
+        username: typeof result.username === 'string' ? result.username.trim() : '',
+        virtualResolution: result.virtualResolution === '1080p' || result.virtualResolution === 'server'
+            ? result.virtualResolution : desktopDefaults.virtualResolution,
+        ardQuality: result.ardQuality === 'millions' ? 'millions' : 'adaptive',
+        reverseScroll: result.reverseScroll === true,
+        windowsCtrlAsCommand: result.windowsCtrlAsCommand ?? desktopDefaults.windowsCtrlAsCommand,
+        syncClipboard: result.syncClipboard !== false,
+    }
 }
 
 export function desktopAddress (host: string, port = DEFAULT_PORT): string {

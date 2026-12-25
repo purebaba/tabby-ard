@@ -1,11 +1,12 @@
-import type { PlatformService } from 'tabby-core'
-import { copyRemoteText, sendLocalText, useManualClipboard } from '../clipboard'
-import { configureArd, loadArdEngine } from '../engines/ard'
+import type { HotkeysService, PlatformService } from 'tabby-core'
+import { copyRemoteText, sendLocalText, syncClipboardText, useManualClipboard } from '../clipboard'
+import { configureArd, isArdSession, loadArdEngine } from '../engines/ard'
 import { CredentialType, Credentials, loadVncEngine, RfbClient } from '../engines/vnc'
-import { setViewerFocus } from '../input'
-import { DesktopOptions, getDesktopOptions } from '../profiles/options'
+import { captureViewerShortcuts, movePointerToBottomEdge, setViewerFocus } from '../input'
+import { ArdQuality, DesktopOptions, getDesktopOptions } from '../profiles/options'
 import { configureViewport } from '../renderer'
 import { TcpChannel } from '../transport/tcp-channel'
+import { DesktopDiagnostics, watchDesktopDiagnostics } from './diagnostics'
 
 export interface SessionState {
     phase: 'idle' | 'connecting' | 'credentials' | 'connected' | 'failed'
@@ -16,12 +17,15 @@ export interface SessionState {
 }
 
 interface ConnectionAttempt {
+    options?: DesktopOptions
     connected?: boolean
     channel?: TcpChannel
     client?: RfbClient
     socketError?: string
     remoteText?: string
     fields?: CredentialType[]
+    clipboardSync?: ReturnType<typeof syncClipboardText>
+    stopShortcuts?: () => void
 }
 
 export class DesktopSession {
@@ -32,6 +36,7 @@ export class DesktopSession {
         private readonly viewport: HTMLElement,
         private readonly platform: PlatformService,
         private readonly publish: (state: SessionState) => void,
+        private readonly hotkeys: HotkeysService,
     ) { }
 
     async connect (profileOptions: DesktopOptions): Promise<void> {
@@ -42,6 +47,7 @@ export class DesktopSession {
 
         try {
             const options = getDesktopOptions(profileOptions)
+            attempt.options = options
             const createClient = await this.loadEngine(options)
             if (this.attempt !== attempt) {
                 return
@@ -62,6 +68,12 @@ export class DesktopSession {
                     return
                 }
                 attempt.connected = true
+                if (!options.viewOnly) {
+                    attempt.stopShortcuts = captureViewerShortcuts(client, this.hotkeys)
+                    if (options.syncClipboard) {
+                        attempt.clipboardSync = syncClipboardText(this.platform, client)
+                    }
+                }
                 this.connected(attempt, options)
                 this.setFocused(this.focused)
             })
@@ -101,6 +113,7 @@ export class DesktopSession {
             client.addEventListener('clipboard', ({ detail }) => {
                 if (this.attempt === attempt) {
                     attempt.remoteText = detail.text
+                    attempt.clipboardSync?.receive(detail.text)
                     this.connected(attempt, options)
                 }
             })
@@ -129,6 +142,42 @@ export class DesktopSession {
         this.focused = focused
         if (this.attempt?.connected && this.attempt.client) {
             setViewerFocus(this.attempt.client, focused)
+        }
+    }
+
+    movePointerToBottomEdge (event: MouseEvent): void {
+        const attempt = this.attempt
+        if (attempt?.connected && attempt.client) {
+            movePointerToBottomEdge(attempt.client, event)
+        }
+    }
+
+    get ardQuality (): ArdQuality | undefined {
+        const attempt = this.attempt
+        if (attempt?.connected && attempt.client && isArdSession(attempt.client)) {
+            return attempt.client.ardQualityPreset
+        }
+    }
+
+    setArdQuality (quality: ArdQuality): void {
+        const attempt = this.attempt
+        if (attempt?.connected && attempt.client && isArdSession(attempt.client)) {
+            attempt.client.ardQualityPreset = quality
+        }
+    }
+
+    watchDiagnostics (publish: (sample: DesktopDiagnostics) => void): (() => void) | undefined {
+        const attempt = this.attempt
+        if (attempt?.connected && attempt.client && attempt.channel) {
+            return watchDesktopDiagnostics(attempt.client, attempt.channel, publish)
+        }
+    }
+
+    get fileTransferOptions (): DesktopOptions | undefined {
+        const attempt = this.attempt
+        if (attempt?.connected && attempt.options?.protocol === 'ard' &&
+            attempt.options.sftpFiles === true && !attempt.options.viewOnly) {
+            return attempt.options
         }
     }
 
@@ -162,9 +211,10 @@ export class DesktopSession {
         const Ard = await loadArdEngine()
         return channel => {
             const client = new Ard(this.viewport, channel)
-            configureArd(client, options)
+            client.ardQualityPreset = options.ardQuality
+            configureArd(client, options, this.viewport)
             if (options.viewOnly) {
-                client.addEventListener('connect', () => configureArd(client, options))
+                client.addEventListener('connect', () => { client.ardControlMode = 0 })
             }
             return client
         }
@@ -186,6 +236,8 @@ export class DesktopSession {
         const attempt = this.attempt
         this.attempt = undefined
         try {
+            attempt?.clipboardSync?.stop()
+            attempt?.stopShortcuts?.()
             attempt?.client?.disconnect()
         } finally {
             attempt?.channel?.close()

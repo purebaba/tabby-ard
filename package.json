@@ -1,12 +1,20 @@
 {
   "name": "tabby-ard",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "author": "tabby-ard contributors",
   "description": "macOS Screen Sharing and VNC profiles for Tabby",
-  "keywords": ["tabby-plugin", "tabby", "ard", "vnc", "remote-desktop"],
+  "keywords": [
+    "tabby-plugin",
+    "tabby",
+    "ard",
+    "vnc",
+    "remote-desktop"
+  ],
   "main": "dist/plugin/index.js",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "engines": {
     "node": ">=20"
   },
